@@ -153,8 +153,15 @@ const minutes = (sec) => {
   return `${Math.round(sec / 86400)} days`;
 };
 
-/** A printer's network name is only shown when it does not carry a hardware address. */
-export const showHost = (host) => (host && !/[0-9a-f]{6,}/i.test(String(host).replace(/[.:-]/g, "")) ? `"${host}"` : "its network name");
+/**
+ * A printer's network name as it may be shown, or null. Makers build these names from the
+ * printer's hardware address (BRW plus twelve hex digits, for example), so a name with a long run
+ * of hex digits is never shown.
+ */
+export const showHost = (host) => (host && !/[0-9a-f]{6,}/i.test(String(host).replace(/[.:-]/g, "")) ? String(host) : null);
+
+/** "the network name "x"" or, when the name must not be shown, "a network name". */
+const netName = (host) => (showHost(host) ? `the network name "${showHost(host)}"` : "a network name");
 
 const oldest = (jobs) => jobs.reduce((m, j) => (j.ageSec !== null && j.ageSec > m ? j.ageSec : m), 0);
 
@@ -247,20 +254,27 @@ export function diagnose(f) {
 
   // 2. Can the printer be reached?
   if (p.kind === "network" && loc) {
-    const at = loc.address ? ` at ${loc.address}` : "";
     if (loc.publicAddress) {
       add("warning", "network", `This computer sends jobs for "${name}" to an address on the internet, not inside your home. I only check printers at home, so I did not contact it.`);
       settle("public_address", `"${name}" points at an address outside your home network.`);
       out.push("If this is a work or cloud printer, ask whoever runs it. If it should be the printer next to you, remove it and add it again.", S.readd);
     } else if (loc.addressChanged) {
-      const was = loc.hostIsName ? `under a network name (${showHost(p.host)}) that nothing answers to any more` : `at ${loc.queueAddress}, and nothing answers there any more`;
-      add("problem", "network", `The printer has moved. This computer looks for "${name}" ${was}. But the printer is on and announcing itself on your network at ${loc.newAddress}. Routers sometimes hand a printer a new address after a restart.`);
-      settle("address_changed", `"${name}" has a new address on your network, and this computer still uses the old one.`);
-      out.push(S.readd, S.reserve);
+      if (loc.nameStillUsed) {
+        // The printer still goes by that name; it is this computer that can't look it up.
+        add("problem", "network", `This computer looks for "${name}" under ${netName(p.host)} and can't look that name up right now, although the printer is on and announcing itself on your network at ${loc.newAddress}.`);
+        settle("name_lookup", `This computer can't find "${name}" by its network name, although the printer is on.`);
+        out.push("Restart this computer: that clears a stuck name lookup.", S.readd);
+      } else {
+        const was = loc.hostIsName ? `under ${netName(p.host)}, and nothing answers to that name any more` : `at ${loc.queueAddress}, and nothing answers there any more`;
+        add("problem", "network", `The printer has moved. This computer looks for "${name}" ${was}. But the printer is on and announcing itself on your network at ${loc.newAddress}. ${loc.hostIsName ? "A printer gets a new name when it is reset or joins the network a different way (Wi-Fi instead of a cable, for example)." : "Routers sometimes hand a printer a new address after a restart."}`);
+        settle("address_changed", `"${name}" has a new address on your network, and this computer still uses the old one.`);
+        out.push(S.readd, loc.hostIsName ? null : S.reserve);
+      }
     } else if (loc.answered === false) {
-      const where = loc.hostIsName && loc.queueAddress ? `${showHost(p.host)} (${loc.queueAddress})` : loc.address || showHost(p.host);
+      const ip = loc.address || loc.queueAddress;
+      const where = `${ip}${loc.hostIsName && showHost(p.host) ? ` ("${showHost(p.host)}")` : ""}`;
       if (f.network?.viaVpn) {
-        add("problem", "network", `"${name}" does not answer${at ? ` at ${where}` : ""}, and a VPN is on (${(f.network.vpnIfaces || []).join(", ") || "active"}). A VPN usually cuts this computer off from devices at home, printers included.`);
+        add("problem", "network", `"${name}" does not answer at ${where}, and a VPN is on (${(f.network.vpnIfaces || []).join(", ") || "active"}). A VPN usually cuts this computer off from devices at home, printers included.`);
         settle("vpn", `A VPN is on, and "${name}" can't be reached through it.`);
         out.push(S.vpnOff, S.power);
       } else if (loc.sameNetwork === false) {
@@ -273,7 +287,7 @@ export function diagnose(f) {
         out.push(S.power, S.powerCycle, S.printerWifi, S.sameWifi);
       }
     } else if (loc.hostIsName && loc.nameFound === false && !loc.address) {
-      add("problem", "network", `This computer looks for "${name}" under a network name (${showHost(p.host)}) that it can't find, and I don't see the printer announcing itself either. It is switched off, not on your network, or was renamed.`);
+      add("problem", "network", `This computer looks for "${name}" under ${netName(p.host)}, which it can't find, and I don't see the printer announcing itself either. It is switched off, not on your network, or was renamed.`);
       settle(f.network?.viaVpn ? "vpn" : "unreachable", f.network?.viaVpn ? `A VPN is on, and "${name}" can't be found through it.` : `"${name}" can't be found on the network.`);
       out.push(f.network?.viaVpn ? S.vpnOff : null, S.power, S.powerCycle, S.printerWifi, S.readd);
     } else if (!loc.address) {
@@ -394,7 +408,7 @@ export function diagnose(f) {
     add("note", "printer", dev.error === "needs-password" ? "The printer is on, but it wants a password before it tells its status, so I could not read paper and ink." : "The printer is on, but it does not answer status questions the standard way (IPP), so I could not read paper and ink.");
   }
   if (p.kind === "usb" && !p.virtual) add("note", "printer", "This printer is on a USB cable. I can only see what the computer knows about it, not the printer's own paper and ink sensors.");
-  if (p.kind === "shared") add("note", "printer", `This printer is shared by another computer${p.host ? ` (${showHost(p.host)})` : ""}. That computer must be on, and I can only check this computer's side.`);
+  if (p.kind === "shared") add("note", "printer", `This printer is shared by another computer${showHost(p.host) ? ` ("${showHost(p.host)}")` : ""}. That computer must be on, and I can only check this computer's side.`);
   if (!jobs.length && !p.paused) add("ok", "computer", "Nothing is waiting in the queue on this computer.");
   if (sel.how === "only" || sel.how === "default") {
     const others = (sys.printers || []).filter((x) => !x.virtual && x !== p).length;

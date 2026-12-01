@@ -255,3 +255,24 @@ test("the ports that accept print data are never touched", async () => {
   assert.ok(!seen.includes(9100) && !seen.includes(515), `ports tried: ${seen.join(", ")}`);
   assert.ok(seen.includes(8631), "the queue's own IPP port is tried");
 });
+
+test("a queue that goes by a network name this computer can't look up", async () => {
+  const ifs = getInterfaces({});
+  const nothing = async () => ({ addresses: [], publicOnly: false });
+  const up = async (ip, ports) => ({ ip, probes: ports.map((port) => ({ port, answered: true, state: "open", ms: 1 })), answered: true });
+  const down = async (ip, ports) => ({ ip, probes: ports.map((port) => ({ port, answered: false, state: "timeout", ms: null })), answered: false });
+  const ann = (host) => [{ instance: "Office Jet", host, addresses: ["169.254.4.4"], services: [{ type: "ipp", port: 631, path: "/ipp/print" }], model: "Office Jet", uuid: null }];
+  const queue = { name: "Office Jet", kind: "network", scheme: "ipp", host: "officejet.local", port: 631, path: "/ipp/print" };
+  // The printer still announces that very name: the fault is this computer's name lookup.
+  const same = await locate(queue, ann("OfficeJet.local."), ifs, { resolve: nothing, probe: up });
+  assert.deepEqual([same.nameFound, same.addressChanged, same.nameStillUsed, same.newAddress, same.address], [false, true, true, "169.254.4.4", "169.254.4.4"]);
+  // The printer goes by another name now: the queue is out of date.
+  const renamed = await locate(queue, ann("oj-2.local"), ifs, { resolve: nothing, probe: up });
+  assert.deepEqual([renamed.addressChanged, renamed.nameStillUsed], [true, false]);
+  // Nothing like it is announced: it can't be found at all.
+  const gone = await locate(queue, [], ifs, { resolve: nothing, probe: up });
+  assert.deepEqual([gone.nameFound, gone.address, gone.answered, gone.addressChanged], [false, null, null, false]);
+  // Announced, but silent when tried: no claim that it moved.
+  const silentOne = await locate(queue, ann("oj-2.local"), ifs, { resolve: nothing, probe: down });
+  assert.deepEqual([silentOne.addressChanged, silentOne.address, silentOne.answered], [false, null, null]);
+});

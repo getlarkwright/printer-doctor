@@ -165,8 +165,16 @@ test("the printer moved to a new address", () => {
   // The same when the computer uses a network name that no longer exists (seen on a real laptop).
   const named = diagnose(facts({ target: { host: "Print0123456789", scheme: "lpd", port: 515 }, location: { ...moved.location, queueAddress: null, hostIsName: true, nameFound: false } }));
   assert.equal(named.verdict.code, "address_changed");
-  assert.match(texts(named, "problem")[0], /under a network name \(its network name\) that nothing answers to any more/);
-  assert.ok(!JSON.stringify(named).includes("0123456789\""), "the name carries a hardware address and is not shown");
+  assert.match(texts(named, "problem")[0], /under a network name, and nothing answers to that name any more\. But the printer is on and announcing itself on your network at 192\.0\.2\.77/);
+  assert.ok(!/0123456789/.test(JSON.stringify(named) + renderCheck(facts({ target: { host: "Print0123456789", scheme: "lpd", port: 515 }, location: { ...moved.location, queueAddress: null, hostIsName: true, nameFound: false } }))), "the name carries a hardware address and is not shown");
+  assert.ok(!named.steps.some((s) => /DHCP reservation/.test(s)), "a fixed address does not help a queue that goes by name");
+  // A name without a hardware address is shown.
+  const plain = diagnose(facts({ target: { host: "officejet.local" }, location: { ...moved.location, queueAddress: null, hostIsName: true, nameFound: false } }));
+  assert.match(texts(plain, "problem")[0], /under the network name "officejet\.local", and nothing answers to that name any more/);
+  // The printer still uses the name, but this computer can't look it up.
+  const lookup = diagnose(facts({ target: { host: "officejet.local" }, location: { ...moved.location, queueAddress: null, hostIsName: true, nameFound: false, nameStillUsed: true } }));
+  assert.equal(lookup.verdict.code, "name_lookup");
+  assert.match(lookup.steps[0], /Restart this computer/);
 });
 
 test("a queue that points outside the home is reported, not contacted", () => {

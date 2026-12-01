@@ -84,17 +84,14 @@ test("a connection attempt reports open, refused, or silence", async () => {
   const port = server.address().port;
   assert.deepEqual((await tcpConnect("127.0.0.1", port)).state, "open");
   await new Promise((r) => server.close(r));
-  const closed = await tcpConnect("127.0.0.1", port, 1500);
+  const closed = await tcpConnect("127.0.0.1", port, 5000); // Windows takes a second or two to report a refusal
   assert.equal(closed.state, "refused");
   assert.equal(closed.answered, true, "a refusal still proves the device is there");
 });
 
 test("a network name that carries a hardware address is never shown", () => {
-  assert.equal(showHost("officejet.local"), '"officejet.local"');
-  assert.equal(showHost("printer"), '"printer"');
-  assert.equal(showHost("BRW0123456789AB.local"), "its network name");
-  assert.equal(showHost("Print0123456789"), "its network name");
-  assert.equal(showHost("NPI1A2B3C"), "its network name");
-  assert.equal(showHost("HP-00-11-22-33-44-55"), "its network name");
-  assert.equal(showHost(null), "its network name");
+  assert.equal(showHost("officejet.local"), "officejet.local");
+  assert.equal(showHost("printer"), "printer");
+  assert.equal(showHost("FAMILYPC"), "FAMILYPC");
+  for (const hidden of ["BRW0123456789AB.local", "Print0123456789", "NPI1A2B3C", "HP-00-11-22-33-44-55", "EPSON12AB34", null, ""]) assert.equal(showHost(hidden), null, String(hidden));
 });

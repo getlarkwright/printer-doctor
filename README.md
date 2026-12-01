@@ -122,6 +122,8 @@ It works on macOS, Windows and Linux.
   checking them would fail on every one. Nothing secret is sent: only "what is your state?".
 - **No shell.** On Windows it runs one fixed PowerShell script that only reads (it is in
   [`src/lib/windows.js`](src/lib/windows.js)); on macOS and Linux it asks the print system directly.
+  To tell whether a VPN is on it also reads the computer's route table (`route print` on Windows,
+  `netstat` on macOS). These programs are started from fixed locations with fixed arguments.
 
 ## What it can't do
 
@@ -141,8 +143,10 @@ It works on macOS, Windows and Linux.
   depends on the printer announcing itself.
 - **On a Mac set to "Last Printer Used"** there is no fixed default printer; if more than one printer is
   set up, say which one you mean.
-- **Firewalls:** the first time, Windows or macOS may ask whether Node.js may receive connections on
-  your network. Finding printers needs that; everything else works without it.
+- **Permission questions:** the first time, Windows or macOS may ask whether Node.js may receive
+  connections on your network, and newer versions of macOS may ask whether the app that runs it (Claude,
+  or your terminal) may find devices on your local network. Finding and asking printers needs a yes;
+  the check of your computer's own print queue works either way.
 
 ## Development
 

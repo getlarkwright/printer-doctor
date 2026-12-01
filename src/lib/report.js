@@ -17,12 +17,14 @@ const CONNECTION = {
   unknown: "connection not known",
 };
 
+// An address is shown as it is; a name only when it does not carry a hardware address.
+const hostText = (host) => (/^[\d.]+$|:/.test(host) ? host : showHost(host) ? `"${showHost(host)}"` : "a network name (not shown)");
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const took = (seconds) => (seconds >= 1 ? `${seconds} s` : "under a second");
 
 function sendsTo(p) {
   if (p.kind !== "network") return "";
-  if (p.host) return `, jobs go to ${/^[\d.]+$|:/.test(p.host) ? p.host : showHost(p.host)}`;
+  if (p.host) return `, jobs go to ${hostText(p.host)}`;
   if (p.match?.addresses?.length) return `, now at ${p.match.addresses[0]}`;
   return "";
 }
@@ -81,7 +83,7 @@ export function details(f) {
   out.push(`  Print system on this computer: ${sys.system === "windows" ? "Windows spooler" : sys.system === "cups" ? "CUPS" : "none"}, ${sys.available ? (sys.serviceRunning === false ? "not running" : "running") : "not available"}; ${plural((sys.printers || []).length, "printer")} set up`);
   const p = f.target;
   if (p) {
-    const to = p.kind === "network" ? `network${p.scheme ? ` (${p.scheme}${p.port ? `, port ${p.port}` : ""})` : ""}${p.host ? ` to ${/^[\d.]+$|:/.test(p.host) ? p.host : showHost(p.host)}` : p.instance ? ", found by its announced name" : ""}` : CONNECTION[p.kind] || p.kind;
+    const to = p.kind === "network" ? `network${p.scheme ? ` (${p.scheme}${p.port ? `, port ${p.port}` : ""})` : ""}${p.host ? ` to ${hostText(p.host)}` : p.instance ? ", found by its announced name" : ""}` : CONNECTION[p.kind] || p.kind;
     out.push(`  Printer: ${displayName(p)}${p.driver ? `; driver: ${p.driver}` : ""}; connection: ${to}`);
     const words = (p.reasons || []).join(", ") || "none";
     out.push(`  Queue on this computer: ${p.paused ? "paused" : "not paused"}${p.offlineFlag ? ", marked offline" : ""}${p.accepting === false ? ", refusing jobs" : ""}, ${plural((p.jobs || []).length, "job")} waiting; status words: ${words}`);

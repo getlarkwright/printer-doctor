@@ -243,6 +243,7 @@ export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GRO
   const responders = new Set();
   const sockets = [];
   let messages = 0;
+  let closed = false;
   const services = SERVICES.map((s) => ({ labels: s.labels, type: "PTR" }));
   const locals = (localAddresses.length ? localAddresses : [null]).slice(0, 3);
 
@@ -283,7 +284,6 @@ export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GRO
       /* the default interface will do */
     }
   };
-  let closed = false;
   const twice = (send) => {
     const go = () => {
       if (closed) return;

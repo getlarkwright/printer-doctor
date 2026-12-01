@@ -197,7 +197,7 @@ export async function probe(ip, ports) {
 /**
  * Where the printer is on the network and whether it answers:
  * { queueAddress, hostIsName, nameFound, publicAddress, match, address, answered, probes,
- *   addressChanged, newAddress, sameNetwork }
+ *   addressChanged, newAddress, nameStillUsed, sameNetwork }
  */
 export async function locate(printer, announced, interfaces, opts = {}) {
   const out = {
@@ -211,6 +211,7 @@ export async function locate(printer, announced, interfaces, opts = {}) {
     probes: [],
     addressChanged: false,
     newAddress: null,
+    nameStillUsed: false,
     sameNetwork: null,
   };
   const match = matchAnnounced(printer, announced);
@@ -243,6 +244,8 @@ export async function locate(printer, announced, interfaces, opts = {}) {
     if (!stale || p.answered) {
       out.addressChanged = stale && p.answered;
       out.newAddress = out.addressChanged ? at : null;
+      // The printer still announces the very name this computer failed to look up.
+      out.nameStillUsed = out.addressChanged && out.hostIsName && Boolean(match.host) && bareHost(match.host) === bareHost(printer.host);
       out.address = at;
       out.probes = p.probes;
       out.answered = p.answered;
