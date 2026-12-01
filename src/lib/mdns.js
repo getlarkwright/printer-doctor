@@ -3,7 +3,7 @@
 //
 // One short question is sent to the standard mDNS group address, which only reaches devices on
 // the same home network, and the answers are collected for a couple of seconds. The question
-// goes out twice over: once the standard way (printers answer to the whole group, which is what a
+// goes out thrice over: once the standard way (printers answer to the whole group, which is what a
 // real Brother printer was seen to do), and once from a temporary port asking for a direct reply
 // (which gets through firewalls that drop group traffic).
 import dgram from "node:dgram";
@@ -253,7 +253,7 @@ export class Announcements {
  * Replies from addresses outside a home network are ignored. Never throws.
  * Resolves with { printers, heard } where heard is the number of devices that answered anything.
  */
-export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GROUP, port = MDNS_PORT, listen = true, allowLoopback = false } = {}) {
+export function browse({ localAddresses = [], timeoutMs = 3000, group = MDNS_GROUP, port = MDNS_PORT, listen = true, allowLoopback = false } = {}) {
   const found = new Announcements({ allowLoopback });
   const asked = new Set();
   const responders = new Set();
@@ -300,7 +300,7 @@ export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GRO
       /* the default interface will do */
     }
   };
-  const twice = (send) => {
+  const thrice = (send) => {
     const go = () => {
       if (closed) return;
       try {
@@ -310,7 +310,10 @@ export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GRO
       }
     };
     go();
-    setTimeout(go, 700).unref?.(); // again, in case the first one was lost
+    // Again, in case the first one was lost, and once more for a printer that is slow to wake up
+    // (on a real Mac a sleeping printer missed the first round and answered a later one).
+    setTimeout(go, 700).unref?.();
+    setTimeout(go, 1700).unref?.();
   };
 
   // A temporary port, asking each device to answer directly.
@@ -325,7 +328,7 @@ export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GRO
       );
       const ready = () => {
         tune(sock, local);
-        twice(() => sock.send(encodeQuery(services), port, group, () => {}));
+        thrice(() => sock.send(encodeQuery(services), port, group, () => {}));
         resolve();
       };
       try {
@@ -356,7 +359,7 @@ export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GRO
             return resolve(); // no group traffic on this interface
           }
           tune(sock, local);
-          twice(() => sock.send(encodeQuery(services, { direct: false }), port, group, () => {}));
+          thrice(() => sock.send(encodeQuery(services, { direct: false }), port, group, () => {}));
           resolve();
         });
       } catch {

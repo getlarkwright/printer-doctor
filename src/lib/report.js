@@ -62,7 +62,7 @@ export function renderList(f) {
   } else if (f.announcedCount) {
     lines.push("- none: every printer I can see on the network is already set up here");
   } else {
-    lines.push(`- none found${f.viaVpn ? ". A VPN is on, which usually hides devices at home: turn it off and look again" : ""}`);
+    lines.push(`- none found${f.viaVpn ? ". A VPN is on, which can hide devices at home: if you expected a printer here, turn the VPN off and look again" : ""}`);
   }
   lines.push(
     "",

@@ -306,7 +306,7 @@ export function diagnose(f) {
       out.push(f.network?.viaVpn ? S.vpnOff : null, S.power, S.sameWifi, systemSaysOffline ? S.powerCycle : null, systemSaysOffline ? S.printerWifi : null);
     } else if (loc.answered) {
       add("ok", "network", `"${name}" is on the network and answers at ${loc.address}.`);
-      if (f.network?.viaVpn) add("note", "network", "A VPN is on, but the printer can still be reached through it.");
+      if (f.network?.viaVpn) add("note", "network", "A VPN is on, but the printer can still be reached.");
     }
   }
 
