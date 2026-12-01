@@ -8,6 +8,7 @@ import { browse } from "./mdns.js";
 import { getCups, readMarkers } from "./cups.js";
 import { getWindows } from "./windows.js";
 import { getInterfaces, getRoutes, homeAddresses, isPrivateAddress, onSameNetwork, resolvePrivate, tcpConnect } from "./net.js";
+import { cleanText, cleanOrNull, cleanKeywords } from "./text.js";
 
 const now = () => performance.now();
 
@@ -109,15 +110,14 @@ function readDevice(response) {
   const a = groupsOf(response, 0x04)[0] || {};
   return {
     state: Number(one(a, "printer-state")) || null,
-    reasons: many(a, "printer-state-reasons")
-      .map(String)
-      .filter((r) => r !== "none"),
+    reasons: cleanKeywords(many(a, "printer-state-reasons")).filter((r) => r !== "none"),
     accepting: one(a, "printer-is-accepting-jobs"),
     queued: one(a, "queued-job-count"),
-    model: one(a, "printer-make-and-model"),
+    model: cleanOrNull(one(a, "printer-make-and-model"), 64),
     markers: readMarkers(a),
+    // Short messages from the printer's own screen ("Sleep", "Toner Low").
     alert: many(a, "printer-alert-description")
-      .map(String)
+      .map((x) => cleanText(x, 40))
       .filter(Boolean)
       .slice(0, 3),
   };

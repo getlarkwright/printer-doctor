@@ -58,7 +58,7 @@ async function home({ state = 3, reasons = ["none"], queueUri = null, jobs = [],
   const calls = [];
   // The pretend computer sits on the same network as the address where nothing answers.
   const interfaces = getInterfaces({ eth0: [{ address: "169.254.5.5", netmask: "255.255.0.0", family: "IPv4", internal: false }] });
-  const opts = { system, interfaces, mdns: { localAddresses: ["127.0.0.1"], group: "127.0.0.1", port: announcer.port, timeoutMs: 700, listen: false }, probe: quietProbe(calls) };
+  const opts = { system, interfaces, mdns: { localAddresses: ["127.0.0.1"], group: "127.0.0.1", port: announcer.port, timeoutMs: 700, listen: false, allowLoopback: true }, probe: quietProbe(calls) };
   return { printer, cups, announcer, opts, calls, close: () => Promise.all([printer.close(), cups.close(), announcer.close()]) };
 }
 

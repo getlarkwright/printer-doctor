@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 
-import { OP, IppError, encodeRequest, decodeResponse, isOk, one, many, groupsOf, ippSend } from "../src/lib/ipp.js";
+import { OP, IppError, encodeRequest, decodeResponse, isOk, one, many, groupsOf, ippSend, hostHeader } from "../src/lib/ipp.js";
 import { fixture, ippReply, fakeIpp } from "./helpers.mjs";
 
 test("a request is written the way RFC 8010 lays it out", () => {
@@ -165,4 +165,10 @@ test("sending: a good answer, a refusal, an oversized answer, a silent device", 
     });
   });
   assert.equal((await ippSend({ host: "127.0.0.1", port: free, path: "/" }, body, { timeoutMs: 1000 })).ok, false);
+});
+
+test("the Host header for plain and IPv6 addresses", () => {
+  assert.equal(hostHeader("169.254.10.20", 631), "169.254.10.20:631");
+  assert.equal(hostHeader("fd00::5", 631), "[fd00::5]:631");
+  assert.equal(hostHeader("printer.local"), "printer.local");
 });

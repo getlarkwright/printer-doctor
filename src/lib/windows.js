@@ -3,6 +3,7 @@
 // service state, printers, their ports, and the jobs waiting. It never reads a document name or
 // who printed it.
 import { run } from "./run.js";
+import { cleanText } from "./text.js";
 
 // Single quotes only, so the script passes through the Windows command line untouched. The JSON
 // is printed as base64 so printer names with accents survive any console code page.
@@ -97,7 +98,7 @@ export function readWindows(data, nowMs = Date.now()) {
   const ports = new Map(list(data.ports).map((p) => [String(p.name), p]));
   const jobsByPrinter = new Map();
   for (const j of list(data.jobs)) {
-    const key = String(j.printer || "");
+    const key = cleanText(j.printer, 80);
     if (!jobsByPrinter.has(key)) jobsByPrinter.set(key, []);
     const t = Date.parse(j.submitted || "");
     const mask = Number(j.mask) || 0;
@@ -108,8 +109,8 @@ export function readWindows(data, nowMs = Date.now()) {
     });
   }
   const printers = list(data.printers).map((p) => {
-    const name = String(p.name || "");
-    const driver = String(p.driver || "");
+    const name = cleanText(p.name, 80);
+    const driver = cleanText(p.driver, 80);
     const port = String(p.port || "");
     const tcp = ports.get(port) || null;
     const attributes = Number(p.attributes) || 0;

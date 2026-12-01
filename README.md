@@ -118,6 +118,10 @@ It works on macOS, Windows and Linux.
   they are and whether they failed. It never asks what was printed or by whom.
 - **No serial numbers or hardware addresses in a report.** A printer's network name is left out when
   it carries the printer's hardware address. Printer names are shown, because you need them.
+- **Names from devices stay names.** A printer's model and announced name are cut to one short line
+  before they go into a report, so a device on your network can't slip a paragraph of text into what
+  your assistant reads. An announcement that claims a printer lives at your own computer's address is
+  not believed.
 - **Secure connections to a printer are not verified.** Home printers sign their own certificates, so
   checking them would fail on every one. Nothing secret is sent: only "what is your state?".
 - **No shell.** On Windows it runs one fixed PowerShell script that only reads (it is in

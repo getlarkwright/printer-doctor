@@ -8,7 +8,8 @@
 // (which gets through firewalls that drop group traffic).
 import dgram from "node:dgram";
 
-import { isPrivateAddress } from "./net.js";
+import { isPrivateAddress, isLoopback } from "./net.js";
+import { cleanText, cleanOrNull } from "./text.js";
 
 /** The standard mDNS group address. Not a host: every device on the local network listens on it. */
 export const MDNS_GROUP = "224.0.0.251";
@@ -145,6 +146,12 @@ export function decodeMessage(buf) {
 
 // ---------- putting the answers together -------------------------------------------------------
 
+/** The IPP path a printer announces ("ipp/print"), only if it is a plain path; otherwise null. */
+const safePath = (rp) => {
+  const p = `/${String(rp || "").replace(/^\/+/, "")}`;
+  return p.length > 1 && /^[A-Za-z0-9._~/-]{2,64}$/.test(p) && !p.includes("..") ? p : null;
+};
+
 const key = (labels) => labels.join("\u0000").toLowerCase();
 
 /**
@@ -152,7 +159,13 @@ const key = (labels) => labels.join("\u0000").toLowerCase();
  * [{ instance, host, addresses, services: [{ type, port, path }], model, uuid }]
  */
 export class Announcements {
-  constructor() {
+  /**
+   * allowLoopback is for tests that run a pretend printer on this computer. Normally an
+   * announcement that claims a printer lives at this computer's own address is not believed:
+   * a device on the network must not be able to point this tool at the computer itself.
+   */
+  constructor({ allowLoopback = false } = {}) {
+    this.allowLoopback = allowLoopback;
     this.instances = new Map(); // key(instance labels) -> { labels, type, srv, txt }
     this.hosts = new Map(); // key(host labels) -> Set(address)
     this.sources = new Map(); // key(instance labels) -> address the reply came from
@@ -170,11 +183,12 @@ export class Announcements {
         const inst = this.#instance(r.name, service.type);
         if (r.type === "SRV") {
           inst.srv = { port: r.port, host: r.target };
-          if (from) this.sources.set(key(r.name), from);
+          if (from && (this.allowLoopback || !isLoopback(from))) this.sources.set(key(r.name), from);
         } else inst.txt = r.txt;
       } else if (r.type === "A" || r.type === "AAAA") {
         // Only addresses inside a home network are kept; an fe80 address is useless without its interface.
         if (!isPrivateAddress(r.address) || /^fe80/i.test(r.address)) continue;
+        if (isLoopback(r.address) && !this.allowLoopback) continue;
         const k = key(r.name);
         if (!this.hosts.has(k)) this.hosts.set(k, new Set());
         this.hosts.get(k).add(r.address);
@@ -201,22 +215,23 @@ export class Announcements {
   printers() {
     const byName = new Map();
     for (const [k, inst] of this.instances) {
-      const name = inst.labels[0];
+      const name = cleanText(inst.labels[0]);
+      if (!name) continue;
       const id = name.toLowerCase();
       if (!byName.has(id)) byName.set(id, { instance: name, host: null, addresses: [], services: [], model: null, uuid: null });
       const p = byName.get(id);
       const txt = inst.txt || {};
       if (inst.srv) {
         // Port 0 means "this service is listed but not offered" (RFC 6763, section 6.1).
-        if (inst.srv.port > 0) p.services.push({ type: inst.type, port: inst.srv.port, path: txt.rp ? `/${String(txt.rp).replace(/^\/+/, "")}` : null });
-        p.host = p.host || inst.srv.host.join(".");
+        if (inst.srv.port > 0) p.services.push({ type: inst.type, port: inst.srv.port, path: safePath(txt.rp) });
+        p.host = p.host || cleanText(inst.srv.host.join("."), 255);
         const known = this.hosts.get(key(inst.srv.host));
         const addrs = known ? [...known] : this.sources.has(k) ? [this.sources.get(k)] : [];
         for (const a of addrs) if (!p.addresses.includes(a)) p.addresses.push(a);
       }
       const model = txt.ty || (txt.product ? String(txt.product).replace(/^\(|\)$/g, "") : null) || ([txt.usb_mfg, txt.usb_mdl].filter(Boolean).join(" ") || null);
-      p.model = p.model || model;
-      p.uuid = p.uuid || (txt.uuid ? String(txt.uuid).toLowerCase() : null);
+      p.model = p.model || cleanOrNull(model);
+      p.uuid = p.uuid || (/^[0-9a-f-]{8,64}$/i.test(String(txt.uuid || "")) ? String(txt.uuid).toLowerCase() : null);
     }
     const order = SERVICES.map((s) => s.type);
     const list = [...byName.values()];
@@ -234,11 +249,12 @@ export class Announcements {
  * Asks the local network which printers are there and waits a couple of seconds for answers.
  *   localAddresses  this computer's addresses on the home network; the question goes out of each
  *   listen          also listen on the mDNS port for answers sent to the whole group
+ *   allowLoopback   believe an announcement that points at this computer itself (tests only)
  * Replies from addresses outside a home network are ignored. Never throws.
  * Resolves with { printers, heard } where heard is the number of devices that answered anything.
  */
-export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GROUP, port = MDNS_PORT, listen = true } = {}) {
-  const found = new Announcements();
+export function browse({ localAddresses = [], timeoutMs = 2500, group = MDNS_GROUP, port = MDNS_PORT, listen = true, allowLoopback = false } = {}) {
+  const found = new Announcements({ allowLoopback });
   const asked = new Set();
   const responders = new Set();
   const sockets = [];

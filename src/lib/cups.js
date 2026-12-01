@@ -4,6 +4,7 @@
 import fs from "node:fs";
 
 import { OP, encodeRequest, ippSend, groupsOf, one, many } from "./ipp.js";
+import { cleanText, cleanOrNull, cleanKeywords } from "./text.js";
 
 const PRINTER_ATTRS = [
   "printer-name",
@@ -68,7 +69,7 @@ export function parseDeviceUri(uri) {
   if (scheme === "dnssd" || scheme === "mdns") {
     const s = SERVICE.exec(host.replace(/\.$/, ""));
     out.kind = "network";
-    out.instance = s ? s[1] : host;
+    out.instance = cleanText(s ? s[1] : host);
     out.scheme = s ? `dnssd-${s[2].toLowerCase()}` : "dnssd";
     out.uuid = (query.get("uuid") || "").toLowerCase() || null;
     return out;
@@ -125,7 +126,7 @@ export function readMarkers(attrs) {
     if (/waste/.test(type) || /waste/i.test(String(names[i] || ""))) return;
     const kind = /ink/.test(type) ? "ink" : /toner/.test(type) ? "toner" : /opc|drum/.test(type) ? "drum" : /ribbon/.test(type) ? "ribbon" : type || "supply";
     const color = COLOR_NAMES[String(colors[i] || "").toLowerCase()] || null;
-    const name = String(names[i] || "").trim();
+    const name = cleanText(names[i], 40);
     const label = color ? `${color} ${kind}` : name.length > 3 ? name : `${kind.charAt(0).toUpperCase()}${kind.slice(1)}${name ? ` (${name})` : ""}`;
     const known = Number.isInteger(level) && level >= 0 && level <= 100;
     const low = Number.isInteger(lows[i]) && lows[i] > 0 ? lows[i] : 10;
@@ -139,25 +140,24 @@ export function readCupsPrinters(response, defaultName = null) {
   return groupsOf(response, 0x04)
     .filter((a) => one(a, "printer-name"))
     .map((a) => {
-      const name = String(one(a, "printer-name"));
+      const name = cleanText(one(a, "printer-name"), 80);
       const where = parseDeviceUri(one(a, "device-uri"));
       const type = Number(one(a, "printer-type")) || 0;
       const state = Number(one(a, "printer-state")) || 0;
-      const reasons = many(a, "printer-state-reasons")
-        .map(String)
-        .filter((r) => r !== "none");
+      const reasons = cleanKeywords(many(a, "printer-state-reasons")).filter((r) => r !== "none");
       const paused = state === 5 || reasons.some((r) => /^paused/.test(r));
-      const model = one(a, "printer-make-and-model");
+      const model = cleanOrNull(one(a, "printer-make-and-model"), 80);
+      const info = cleanOrNull(one(a, "printer-info"), 80);
       const virtual = where.kind === "virtual" || (type & FAX) !== 0;
       return {
         name,
         // The name people see in their printer list, when it differs from the queue's own name.
-        label: one(a, "printer-info") && one(a, "printer-info") !== name ? String(one(a, "printer-info")) : null,
+        label: info && info !== name ? info : null,
         isDefault: name === defaultName || (type & 0x00020000) !== 0,
         kind: virtual ? "virtual" : where.kind,
         virtual,
-        driver: model ? String(model) : null,
-        genericDriver: GENERIC_DRIVER.test(String(model || "")),
+        driver: model,
+        genericDriver: GENERIC_DRIVER.test(model || ""),
         host: where.host,
         port: where.port,
         scheme: where.scheme,
@@ -180,7 +180,7 @@ export function readCupsJobs(response, nowSec = Math.floor(Date.now() / 1000)) {
   const out = new Map();
   for (const a of groupsOf(response, 0x02)) {
     const uri = String(one(a, "job-printer-uri") || "");
-    const name = decode(uri.split("/").pop() || "");
+    const name = cleanText(decode(uri.split("/").pop() || ""), 80);
     const created = Number(one(a, "time-at-creation"));
     const state = Number(one(a, "job-state"));
     if (!out.has(name)) out.set(name, []);

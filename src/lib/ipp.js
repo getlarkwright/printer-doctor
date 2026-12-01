@@ -194,6 +194,12 @@ export const groupsOf = (res, tag) => (res?.groups || []).filter((g) => g.tag ==
 
 // ---------- sending ----------------------------------------------------------------------------
 
+/** The HTTP Host header for an address: an IPv6 address goes in square brackets. */
+export const hostHeader = (host, port) => {
+  const h = String(host || "").includes(":") ? `[${host}]` : String(host || "");
+  return port ? `${h}:${port}` : h;
+};
+
 /**
  * Sends one request and reads the reply. Never throws: resolves with
  * { ok, response, error, httpStatus }.
@@ -220,7 +226,7 @@ export function ippSend(target, body, { timeoutMs = 4000, maxBytes = 2 * 1024 * 
       headers: {
         "content-type": "application/ipp",
         "content-length": body.length,
-        host: target.hostHeader || (target.port ? `${target.host}:${target.port}` : target.host),
+        host: target.hostHeader || hostHeader(target.host, target.port),
         "user-agent": "printer-doctor",
       },
     };

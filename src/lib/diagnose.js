@@ -1,5 +1,6 @@
 // Turns the gathered facts into a verdict a non-technical person can act on. Pure: facts in,
 // { verdict, findings, steps } out, so every rule can be tested with made-up facts.
+import { cleanKeyword, cleanText } from "./text.js";
 
 export const LIMITS = {
   stuckJobSec: 300, // a job still waiting after this long, on a printer that is not printing, is stuck
@@ -53,7 +54,8 @@ const QUIET = /^(none|cups-waiting-for-job-completed|cups-remote-|connecting-to-
  * act on. An unknown keyword marked as an error is still reported, in the printer's own word.
  */
 export function explainReason(keyword) {
-  const raw = String(keyword || "").toLowerCase();
+  const raw = cleanKeyword(keyword);
+  if (!raw) return null;
   const suffix = /-(error|warning|report)$/.exec(raw)?.[1] || null;
   const base = suffix ? raw.slice(0, -suffix.length - 1) : raw;
   if (base === "offline") return { base, level: "problem", says: "is offline", step: "power", offline: true };
@@ -158,14 +160,14 @@ const minutes = (sec) => {
  * printer's hardware address (BRW plus twelve hex digits, for example), so a name with a long run
  * of hex digits is never shown.
  */
-export const showHost = (host) => (host && !/[0-9a-f]{6,}/i.test(String(host).replace(/[.:-]/g, "")) ? String(host) : null);
+export const showHost = (host) => (host && !/[0-9a-f]{6,}/i.test(String(host).replace(/[.:-]/g, "")) ? cleanText(host, 64) || null : null);
 
 /** "the network name "x"" or, when the name must not be shown, "a network name". */
 const netName = (host) => (showHost(host) ? `the network name "${showHost(host)}"` : "a network name");
 
 const oldest = (jobs) => jobs.reduce((m, j) => (j.ageSec !== null && j.ageSec > m ? j.ageSec : m), 0);
 
-export const displayName = (p) => (p ? p.label || p.name : "the printer");
+export const displayName = (p) => (p ? cleanText(p.label || p.name, 80) || "the printer" : "the printer");
 
 const uniq = (list) => [...new Set(list.filter(Boolean))];
 
