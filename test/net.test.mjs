@@ -14,7 +14,7 @@ test("only addresses inside a home network are ever contacted", () => {
   for (const a of [ip(10, 0, 0, 5), ip(10, 255, 255, 254), ip(172, 16, 0, 1), ip(172, 31, 9, 9), ip(192, 168, 1, 20), "169.254.10.20", "127.0.0.1", "::1", "fe80::1", "fe80::1%en0", "fd12:3456::1", "fc00::1", `::ffff:${ip(192, 168, 1, 20)}`]) {
     assert.equal(isPrivateAddress(a), true, a);
   }
-  for (const a of ["192.0.2.1", "198.51.100.7", "203.0.113.9", "1.1.1.1", "8.8.8.8", ip(172, 15, 0, 1), ip(172, 32, 0, 1), ip(192, 169, 1, 1), ip(11, 0, 0, 1), "2606:4700::1111", "::ffff:8.8.8.8", "printer.local", "", null, undefined, "999.1.1.1"]) {
+  for (const a of ["192.0.2.1", "198.51.100.7", "203.0.113.9", ip(1, 1, 1, 1), ip(8, 8, 8, 8), ip(172, 15, 0, 1), ip(172, 32, 0, 1), ip(192, 169, 1, 1), ip(11, 0, 0, 1), "2606:4700::1111", `::ffff:${ip(8, 8, 8, 8)}`, "printer.local", "", null, undefined, "999.1.1.1"]) {
     assert.equal(isPrivateAddress(a), false, String(a));
   }
 });
