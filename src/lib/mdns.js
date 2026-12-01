@@ -3,7 +3,7 @@
 //
 // One short question is sent to the standard mDNS group address, which only reaches devices on
 // the same home network, and the answers are collected for a couple of seconds. The question
-// goes out thrice over: once the standard way (printers answer to the whole group, which is what a
+// goes out two ways: once the standard way (printers answer to the whole group, which is what a
 // real Brother printer was seen to do), and once from a temporary port asking for a direct reply
 // (which gets through firewalls that drop group traffic).
 import dgram from "node:dgram";
