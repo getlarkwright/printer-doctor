@@ -1,5 +1,7 @@
 # Printer Doctor
 
+[![getlarkwright/printer-doctor MCP server](https://glama.ai/mcp/servers/getlarkwright/printer-doctor/badges/score.svg)](https://glama.ai/mcp/servers/getlarkwright/printer-doctor)
+
 Ask your AI assistant "why won't my printer print?" and get a real answer.
 
 Printer Doctor is an [MCP](https://modelcontextprotocol.io) server. It looks at the print queue on
