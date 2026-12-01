@@ -1,0 +1,48 @@
+{
+  "manifest_version": "0.3",
+  "name": "printer-doctor",
+  "display_name": "Printer Doctor",
+  "version": "0.1.0",
+  "description": "Ask why the printer won't print. Checks the print queue on your computer and asks the printer itself, then explains it in plain words.",
+  "long_description": "Ask Claude \"why won't my printer print?\" and get a real answer. Printer Doctor looks at the print queue on your own computer and asks the printer about its state, then says where the problem is: a paused queue, a printer marked offline, a stuck job, jobs going to \"Print to PDF\" by mistake, a printer that is switched off or has moved to a new address, a VPN in the way, no paper, a paper jam, an open cover, or ink or toner running out. Then it says what to do, cheapest step first.\n\nIt never prints, never cancels a job and changes no setting. It needs no admin password and sends no telemetry. It talks only to this computer's print system and to printers inside your home network; nothing on the internet is contacted.",
+  "author": {
+    "name": "Larkwright LLC",
+    "url": "https://github.com/getlarkwright"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/getlarkwright/printer-doctor"
+  },
+  "homepage": "https://github.com/getlarkwright/printer-doctor",
+  "documentation": "https://github.com/getlarkwright/printer-doctor#readme",
+  "support": "https://github.com/getlarkwright/printer-doctor/issues",
+  "icon": "assets/icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "src/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/src/index.js"],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "find_printers",
+      "description": "The printers set up on this computer, and the printers on the home network that are not set up yet."
+    },
+    {
+      "name": "check_printer",
+      "description": "Why won't it print? Checks the queue on this computer, whether the printer can be reached, and what the printer says about paper, jams, covers, ink and toner."
+    }
+  ],
+  "tools_generated": false,
+  "keywords": ["printer", "printing", "print queue", "offline printer", "paper jam", "ink", "toner", "troubleshooting"],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  }
+}

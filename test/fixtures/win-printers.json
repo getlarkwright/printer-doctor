@@ -1,0 +1,96 @@
+{
+  "printers": [
+    {
+      "extended": 2,
+      "shared": false,
+      "network": false,
+      "driver": "Send to Microsoft OneNote 16 Driver",
+      "state": 0,
+      "name": "OneNote (Desktop)",
+      "error": 0,
+      "port": "nul:",
+      "isDefault": false,
+      "offline": false,
+      "attributes": 576
+    },
+    {
+      "extended": 2,
+      "shared": false,
+      "network": false,
+      "driver": "Kofax Image Printer Driver",
+      "state": 0,
+      "name": "PaperPort Image Printer",
+      "error": 0,
+      "port": "Kofax Image Printer Writer Port",
+      "isDefault": false,
+      "offline": false,
+      "attributes": 65
+    },
+    {
+      "extended": 2,
+      "shared": false,
+      "network": false,
+      "driver": "Microsoft XPS Document Writer v4",
+      "state": 0,
+      "name": "Microsoft XPS Document Writer",
+      "error": 0,
+      "port": "PORTPROMPT:",
+      "isDefault": false,
+      "offline": false,
+      "attributes": 576
+    },
+    {
+      "extended": 2,
+      "shared": false,
+      "network": false,
+      "driver": "Microsoft Print To PDF",
+      "state": 0,
+      "name": "Microsoft Print to PDF",
+      "error": 0,
+      "port": "PORTPROMPT:",
+      "isDefault": false,
+      "offline": false,
+      "attributes": 576
+    },
+    {
+      "extended": 2,
+      "shared": false,
+      "network": false,
+      "driver": "Microsoft Shared Fax Driver",
+      "state": 0,
+      "name": "Fax",
+      "error": 0,
+      "port": "SHRFAX:",
+      "isDefault": false,
+      "offline": false,
+      "attributes": 16448
+    },
+    {
+      "extended": 2,
+      "shared": false,
+      "network": false,
+      "driver": "Brother HL-L2395DW series",
+      "state": 0,
+      "name": "Brother HL-L2395DW series",
+      "error": 0,
+      "port": "Print0123456789",
+      "isDefault": false,
+      "offline": false,
+      "attributes": 576
+    }
+  ],
+  "ports": [
+    {
+      "number": 515,
+      "name": "Print0123456789",
+      "protocol": 2,
+      "address": "Print0123456789"
+    }
+  ],
+  "errors": [],
+  "spooler": {
+    "state": "Running",
+    "start": "Auto"
+  },
+  "jobs": []
+}

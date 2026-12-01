@@ -1,0 +1,50 @@
+{
+  "name": "printer-doctor",
+  "version": "0.1.0",
+  "description": "Ask your AI why the printer won't print. Checks the print queue on your computer and asks the printer itself: offline, paused, out of paper, low ink, a stuck job, or a changed address. Read-only, no admin rights, no telemetry.",
+  "license": "MIT",
+  "author": "Larkwright LLC",
+  "homepage": "https://github.com/getlarkwright/printer-doctor#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/getlarkwright/printer-doctor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/getlarkwright/printer-doctor/issues"
+  },
+  "mcpName": "io.github.getlarkwright/printer-doctor",
+  "type": "module",
+  "bin": {
+    "printer-doctor": "src/index.js"
+  },
+  "main": "src/index.js",
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "printer",
+    "printing",
+    "print-queue",
+    "troubleshooting",
+    "ipp",
+    "airprint",
+    "cups",
+    "home-network",
+    "claude"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/ipp.test.mjs test/mdns.test.mjs test/net.test.mjs test/systems.test.mjs test/diagnose.test.mjs test/e2e.test.mjs test/live.test.mjs"
+  }
+}

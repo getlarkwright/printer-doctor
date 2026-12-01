@@ -1,0 +1,91 @@
+name: Publish
+
+# Runs when a GitHub release is published: tests, then npm (trusted publishing over OIDC, so no
+# npm token is stored anywhere), then the entry in the official MCP Registry. See RELEASING.md.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # lets npm and the MCP Registry confirm the run comes from this repo and this file
+
+jobs:
+  npm:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to commit hashes: this job can publish, so its actions must not move under it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@11.13.0
+      - name: The release tag must match package.json, server.json and manifest.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          s=$(node -p 'require("./server.json").version')
+          m=$(node -p 'require("./manifest.json").version')
+          if [ "$TAG" != "v$v" ] || [ "$s" != "$v" ] || [ "$m" != "$v" ]; then echo "Tag $TAG, package.json $v, server.json $s and manifest.json $m must agree"; exit 1; fi
+      - run: npm ci
+      - run: npm test
+      # The first version was published by hand (npm needs the package to exist before a trusted
+      # publisher can be added), so a version already on npm is skipped instead of failing.
+      - name: Publish to npm
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          if npm view "printer-doctor@$v" version >/dev/null 2>&1; then
+            echo "printer-doctor@$v is already on npm; skipping"
+          else
+            npm publish
+          fi
+
+  registry:
+    needs: npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install mcp-publisher (checksum checked)
+        run: |
+          curl -sSfL -o mcp-publisher.tar.gz \
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.8/mcp-publisher_linux_amd64.tar.gz
+          echo "09f1fa70ee146b640584274a1a6b2b8a0310b05d4321fa9224e6df6a016d67f4  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+          sudo mv mcp-publisher /usr/local/bin/
+      # A just-published npm version can take a minute to show up; the registry checks for it.
+      - name: Wait until npm shows this version
+        run: |
+          v=$(node -p 'require("./package.json").version')
+          for i in $(seq 1 30); do
+            if npm view "printer-doctor@$v" version >/dev/null 2>&1; then echo "npm has $v"; exit 0; fi
+            sleep 10
+          done
+          echo "npm still does not show $v after 5 minutes"; exit 1
+      - name: Publish the server entry
+        run: |
+          mcp-publisher login github-oidc
+          mcp-publisher publish
+
+  # The one-click Claude Desktop extension, attached to the GitHub release.
+  extension:
+    needs: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to attach the file to the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: bash scripts/build-mcpb.sh
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" printer-doctor-*.mcpb --clobber
