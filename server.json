@@ -3,7 +3,7 @@
   "name": "io.github.getlarkwright/printer-doctor",
   "title": "Printer Doctor",
   "description": "Why won't my printer print? Checks the queue and asks the printer itself. Plain words.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "repository": {
     "url": "https://github.com/getlarkwright/printer-doctor",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "npm",
       "identifier": "printer-doctor",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "stdio"
       }

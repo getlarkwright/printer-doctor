@@ -1,6 +1,6 @@
 {
   "name": "printer-doctor",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Ask your AI why the printer won't print. Checks the print queue on your computer and asks the printer itself: offline, paused, out of paper, low ink, a stuck job, or a changed address. Read-only, no admin rights, no telemetry.",
   "license": "MIT",
   "author": "Larkwright LLC",

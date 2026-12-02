@@ -66,7 +66,7 @@ You need [Node.js](https://nodejs.org) 20 or newer.
 **Claude Code**
 
 ```bash
-claude mcp add printer-doctor -- npx -y printer-doctor@0.1.0
+claude mcp add printer-doctor -- npx -y printer-doctor@0.1.1
 ```
 
 **Claude Desktop, Cursor, VS Code and other MCP apps**: add this to the app's MCP settings:
@@ -76,7 +76,7 @@ claude mcp add printer-doctor -- npx -y printer-doctor@0.1.0
   "mcpServers": {
     "printer-doctor": {
       "command": "npx",
-      "args": ["-y", "printer-doctor@0.1.0"]
+      "args": ["-y", "printer-doctor@0.1.1"]
     }
   }
 }
@@ -85,9 +85,9 @@ claude mcp add printer-doctor -- npx -y printer-doctor@0.1.0
 **Without an AI app**, in a terminal:
 
 ```bash
-npx -y printer-doctor@0.1.0 find             # printers on this computer and on your network
-npx -y printer-doctor@0.1.0 check            # check the default printer, 3 to 15 seconds
-npx -y printer-doctor@0.1.0 check brother    # check the printer with this name, or part of it
+npx -y printer-doctor@0.1.1 find             # printers on this computer and on your network
+npx -y printer-doctor@0.1.1 check            # check the default printer, 3 to 15 seconds
+npx -y printer-doctor@0.1.1 check brother    # check the printer with this name, or part of it
 ```
 
 ## The two tools
