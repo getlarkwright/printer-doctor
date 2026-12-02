@@ -47,6 +47,8 @@ export function renderList(f) {
     lines.push("Windows' print service (the \"Print Spooler\") is not running, so this computer's printer list can't be read and nothing can print. Ask me to check the printer and I will explain how to start it.", "");
   } else if (!sys.available) {
     lines.push("This computer's print system is not running or not installed, so no printers are set up on it.", "");
+  } else if (sys.listUnreadable) {
+    lines.push(`I could not read this computer's printer list: Windows did not answer when I asked${sys.serviceRunning === true ? ", although its print service is running" : ""}. Restarting the computer usually fixes this.`, "");
   } else {
     const real = sys.printers.filter((p) => !p.virtual);
     const virtual = sys.printers.filter((p) => p.virtual);
@@ -56,7 +58,7 @@ export function renderList(f) {
     for (const p of virtual) lines.push(queueLine(p));
     lines.push("");
   }
-  lines.push("Found on your network, not set up on this computer");
+  lines.push(sys.listUnreadable ? "Found on your network" : "Found on your network, not set up on this computer");
   if (f.notSetUp.length) {
     for (const a of f.notSetUp) lines.push(`- ${a.instance}${a.model && a.model.toLowerCase() !== a.instance.toLowerCase() ? ` (${a.model})` : ""}${a.addresses.length ? ` at ${a.addresses[0]}` : ""}`);
   } else if (f.announcedCount) {
@@ -80,7 +82,7 @@ export function details(f) {
   const when = new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
   const out = [`Details (${when}, ${OS_NAME[f.platform] || f.platform})`];
   const sys = f.system || {};
-  out.push(`  Print system on this computer: ${sys.system === "windows" ? "Windows spooler" : sys.system === "cups" ? "CUPS" : "none"}, ${sys.available ? (sys.serviceRunning === false ? "not running" : "running") : "not available"}; ${plural((sys.printers || []).length, "printer")} set up`);
+  out.push(`  Print system on this computer: ${sys.system === "windows" ? "Windows spooler" : sys.system === "cups" ? "CUPS" : "none"}, ${sys.available ? (sys.serviceRunning === false ? "not running" : sys.serviceRunning === null ? "could not tell whether it is running" : "running") : "not available"}; ${sys.listUnreadable ? "the printer list could not be read" : `${plural((sys.printers || []).length, "printer")} set up`}`);
   const p = f.target;
   if (p) {
     const to = p.kind === "network" ? `network${p.scheme ? ` (${p.scheme}${p.port ? `, port ${p.port}` : ""})` : ""}${p.host ? ` to ${hostText(p.host)}` : p.instance ? ", found by its announced name" : ""}` : CONNECTION[p.kind] || p.kind;

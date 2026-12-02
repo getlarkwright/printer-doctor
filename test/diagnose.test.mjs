@@ -97,6 +97,26 @@ test("Windows' print service not running comes before everything else", () => {
   assert.match(off.steps[0], /Startup type to Automatic/);
 });
 
+test("an unreadable printer list is said plainly, never blamed on the print service", () => {
+  for (const serviceRunning of [null, true]) {
+    const f = facts({ system: { serviceRunning, listUnreadable: true, printers: [] }, target: null, selection: { problem: "no_printers" } });
+    const d = diagnose(f);
+    assert.equal(d.verdict.code, "list_unreadable");
+    assert.ok(!d.findings.some((x) => /not running|No real printer/.test(x.text)), JSON.stringify(d.findings));
+    assert.match(d.findings[0].text, /could not read this computer's printer list/);
+    assert.equal(/although its print service is running/.test(d.findings[0].text), serviceRunning === true);
+    assert.match(d.findings[0].text, /announcing itself on your network/);
+    assert.match(d.steps[0], /Restart the computer/);
+    const text = renderCheck(f);
+    assert.ok(!/is not running|0 printers set up/.test(text), text);
+    assert.match(text, serviceRunning === null ? /could not tell whether it is running; the printer list could not be read/ : /Windows spooler, running; the printer list could not be read/);
+    const list = renderList({ platform: "win32", seconds: 6, system: { system: "windows", available: true, serviceRunning, listUnreadable: true, printers: [] }, notSetUp: [], announcedCount: 0, heard: 0, viaVpn: false });
+    assert.ok(!/Print Spooler|not running|Set up on this computer/.test(list), list);
+    assert.match(list, /I could not read this computer's printer list/);
+    assert.match(list, /\nFound on your network\n/);
+  }
+});
+
 test("no print system, no printers, or only things that save a file", () => {
   const none = diagnose(facts({ platform: "linux", system: { system: "cups", available: false, serviceRunning: false, printers: [] }, target: null, selection: { problem: "no_system" } }));
   assert.equal(none.verdict.code, "no_system");

@@ -196,6 +196,15 @@ export function diagnose(f) {
       f.platform === "linux" ? ["Install or start the print system: on most Linux systems, install the \"cups\" package and start the cups service.", S.again] : ["Restart the computer.", S.again],
     );
   }
+  if (sys.listUnreadable) {
+    const seen = announced.length ? ` I can see ${announced.length === 1 ? "one printer" : `${announced.length} printers`} announcing ${announced.length === 1 ? "itself" : "themselves"} on your network: ${announced.map((a) => a.instance).join(", ")}.` : "";
+    add("warning", "computer", `I could not read this computer's printer list: Windows did not answer when I asked${sys.serviceRunning === true ? ", although its print service is running" : ""}.${seen}`);
+    return done("list_unreadable", "I could not read this computer's printer list, so I can't tell yet what is wrong.", [
+      "Restart the computer.",
+      S.again,
+      "Meanwhile, Settings > Bluetooth & devices > Printers & scanners shows the printers set up on this computer and whether each one is ready.",
+    ]);
+  }
   const found = announced.length ? ` I can see ${announced.length === 1 ? "one printer" : `${announced.length} printers`} announcing ${announced.length === 1 ? "itself" : "themselves"} on your network: ${announced.map((a) => a.instance).join(", ")}.` : "";
   if (sel.problem === "no_printers" || sel.problem === "only_virtual") {
     const only = sel.problem === "only_virtual" ? ` The printers it lists (${sel.candidates.join(", ")}) save a file or send a fax: none of them puts ink on paper.` : "";
