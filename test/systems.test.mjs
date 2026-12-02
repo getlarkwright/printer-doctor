@@ -253,6 +253,22 @@ test("Windows: offline marks, error states, stuck jobs, and a non-English name",
   assert.equal(shared.kind, "shared");
 });
 
+test("Windows: no answer is not the same as a stopped print service", () => {
+  // Real case (12-02): Windows refused every WMI question, but the print service was running.
+  const unknown = readWindows({ spooler: null, printers: [], ports: [], jobs: [], errors: ["spooler", "printers"] });
+  assert.deepEqual([unknown.available, unknown.serviceRunning, unknown.listUnreadable, unknown.printers.length], [true, null, true, 0]);
+  // The service manager answered (Get-Service words), the printer list did not.
+  const running = readWindows({ spooler: { state: "Running", start: "Automatic" }, printers: [], ports: [], jobs: [], errors: ["printers"] });
+  assert.deepEqual([running.serviceRunning, running.serviceDisabled, running.listUnreadable], [true, false, true]);
+  const disabled = readWindows({ spooler: { state: "Stopped", start: "Disabled" }, printers: [], ports: [], jobs: [], errors: ["printers"] });
+  assert.deepEqual([disabled.serviceRunning, disabled.serviceDisabled], [false, true]);
+  // No answer about the service, but the printer list came back: the service is running.
+  const listed = readWindows({ spooler: null, printers: [{ name: "Laser", driver: "X", port: "USB001", attributes: 4 }], ports: [], jobs: [], errors: ["spooler"] });
+  assert.deepEqual([listed.serviceRunning, listed.listUnreadable, listed.printers.length], [true, false, 1]);
+  assert.match(WINDOWS_SCRIPT, /Get-Service -Name Spooler/, "asks the service manager, which answers when WMI does not");
+  assert.match(WINDOWS_SCRIPT, /if \(\$o\.errors -notcontains 'printers'\)/, "does not wait for ports and jobs after the list failed");
+});
+
 test("Windows: the print service stopped, and unreadable output", () => {
   const stopped = readWindows({ spooler: { state: "Stopped", start: "Disabled" }, printers: [], ports: [], jobs: [], errors: ["printers", "ports", "jobs"] });
   assert.deepEqual([stopped.available, stopped.serviceRunning, stopped.serviceDisabled, stopped.printers.length], [true, false, true, 0]);

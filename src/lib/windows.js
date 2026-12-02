@@ -10,10 +10,12 @@ import { cleanText } from "./text.js";
 export const WINDOWS_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
   "$o = @{ spooler = $null; printers = @(); ports = @(); jobs = @(); errors = @() }",
-  "try { $s = Get-CimInstance -ClassName Win32_Service -Filter 'Name=''Spooler'''; if ($s) { $o.spooler = @{ state = [string]$s.State; start = [string]$s.StartMode } } } catch { $o.errors += 'spooler' }",
+  // The service manager answers even when WMI refuses or is broken; WMI is only the fallback.
+  "try { $g = Get-Service -Name Spooler; $o.spooler = @{ state = [string]$g.Status; start = [string]$g.StartType } } catch { try { $s = Get-CimInstance -ClassName Win32_Service -Filter 'Name=''Spooler'''; if ($s) { $o.spooler = @{ state = [string]$s.State; start = [string]$s.StartMode } } } catch { $o.errors += 'spooler' } }",
   "try { $o.printers = @(Get-CimInstance -ClassName Win32_Printer | ForEach-Object { @{ name = [string]$_.Name; driver = [string]$_.DriverName; port = [string]$_.PortName; offline = [bool]$_.WorkOffline; isDefault = [bool]$_.Default; shared = [bool]$_.Shared; network = [bool]$_.Network; state = [long]$_.PrinterState; error = [int]$_.DetectedErrorState; extended = [int]$_.ExtendedPrinterStatus; attributes = [long]$_.Attributes } }) } catch { $o.errors += 'printers' }",
-  "try { $o.ports = @(Get-CimInstance -ClassName Win32_TCPIPPrinterPort | ForEach-Object { @{ name = [string]$_.Name; address = [string]$_.HostAddress; number = [int]$_.PortNumber; protocol = [int]$_.Protocol } }) } catch { $o.errors += 'ports' }",
-  "try { $o.jobs = @(Get-CimInstance -ClassName Win32_PrintJob | ForEach-Object { $t = $null; if ($_.TimeSubmitted) { $t = $_.TimeSubmitted.ToUniversalTime().ToString('o') }; @{ printer = ([string]$_.Name -replace ',\\s*\\d+$', ''); mask = [long]$_.StatusMask; submitted = $t } }) } catch { $o.errors += 'jobs' }",
+  // Ports and jobs come from the same place as the printer list: if that failed, don't wait for two more failures.
+  "if ($o.errors -notcontains 'printers') { try { $o.ports = @(Get-CimInstance -ClassName Win32_TCPIPPrinterPort | ForEach-Object { @{ name = [string]$_.Name; address = [string]$_.HostAddress; number = [int]$_.PortNumber; protocol = [int]$_.Protocol } }) } catch { $o.errors += 'ports' }",
+  "try { $o.jobs = @(Get-CimInstance -ClassName Win32_PrintJob | ForEach-Object { $t = $null; if ($_.TimeSubmitted) { $t = $_.TimeSubmitted.ToUniversalTime().ToString('o') }; @{ printer = ([string]$_.Name -replace ',\\s*\\d+$', ''); mask = [long]$_.StatusMask; submitted = $t } }) } catch { $o.errors += 'jobs' } }",
   "[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($o | ConvertTo-Json -Depth 4 -Compress)))",
 ].join("; ");
 
@@ -88,13 +90,17 @@ function portKind(port, tcpPort, virtual) {
 
 /**
  * Turns the script's JSON into the same shape the other systems produce:
- * { available, serviceRunning, serviceDisabled, printers: [...], defaultName }.
+ * { available, serviceRunning (true, false, or null when unknown), serviceDisabled, listUnreadable,
+ *   printers: [...], defaultName }.
  */
 export function readWindows(data, nowMs = Date.now()) {
   if (!data || typeof data !== "object") return { system: "windows", available: false, printers: [], defaultName: null };
   const errors = list(data.errors);
   const spooler = data.spooler && typeof data.spooler === "object" ? data.spooler : null;
-  const serviceRunning = spooler ? /^running$/i.test(String(spooler.state)) : !errors.includes("printers");
+  const listUnreadable = errors.includes("printers");
+  // Not being able to ask is not the same as "stopped": with no answer about the service and no
+  // printer list, the state is unknown (null), and the report says it could not read the list.
+  const serviceRunning = spooler ? /^running$/i.test(String(spooler.state)) : listUnreadable ? null : true;
   const ports = new Map(list(data.ports).map((p) => [String(p.name), p]));
   const jobsByPrinter = new Map();
   for (const j of list(data.jobs)) {
@@ -154,6 +160,7 @@ export function readWindows(data, nowMs = Date.now()) {
     serviceDisabled: spooler ? /^disabled$/i.test(String(spooler.start)) : false,
     printers,
     defaultName: printers.find((p) => p.isDefault)?.name || null,
+    listUnreadable,
     partial: errors,
   };
 }

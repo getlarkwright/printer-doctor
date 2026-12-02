@@ -35,3 +35,8 @@ jobs:
       - run: node src/index.js --version
       - run: node src/index.js --help
       - run: npm pack --dry-run
+      # Everything above runs with admin rights. Most people run apps without them, so on Windows
+      # every command runs again as a throwaway standard user, signed in the way a person is.
+      - name: The same commands as a standard (non-admin) Windows user
+        if: runner.os == 'Windows' && matrix.node == '24'
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ci-standard-user.ps1 -Commands 'find|check'
